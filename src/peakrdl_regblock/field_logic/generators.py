@@ -116,6 +116,7 @@ class FieldLogicGenerator(RDLForLoopGenerator):
         self.external_block_template = self.exp.jj_env.get_template(
             "field_logic/templates/external_block.sv"
         )
+        self.external_retime_index = 0
         self.intr_fields = [] # type: List[FieldNode]
         self.halt_fields = [] # type: List[FieldNode]
         self.msg = self.ds.top_node.env.msg
@@ -363,11 +364,16 @@ class FieldLogicGenerator(RDLForLoopGenerator):
             "strb": strb,
             "bslice": bslice,
             "retime": self.ds.retime_external_reg,
+            "retime_index": self.external_retime_index,
+            "req_width": node.get_property("regwidth") // node.get_property("accesswidth"),
+            "data_width": width,
             'get_always_ff_event': self.exp.dereferencer.get_always_ff_event,
             "get_resetsignal": self.exp.dereferencer.get_resetsignal,
             "resetsignal": self.exp.ds.top_node.cpuif_reset,
         }
         self.add_content(self.external_reg_template.render(context))
+        if self.ds.retime_external_reg:
+            self.external_retime_index += 1
 
     def assign_external_block_outputs(self, node: 'AddressableNode') -> None:
         prefix = "hwif_out." + get_indexed_path(self.exp.ds.top_node, node)
@@ -388,8 +394,12 @@ class FieldLogicGenerator(RDLForLoopGenerator):
             "strb": strb,
             "addr_width": addr_width,
             "retime": retime,
+            "retime_index": self.external_retime_index,
+            "data_width": self.exp.cpuif.data_width,
             'get_always_ff_event': self.exp.dereferencer.get_always_ff_event,
             "get_resetsignal": self.exp.dereferencer.get_resetsignal,
             "resetsignal": self.exp.ds.top_node.cpuif_reset,
         }
         self.add_content(self.external_block_template.render(context))
+        if retime:
+            self.external_retime_index += 1
